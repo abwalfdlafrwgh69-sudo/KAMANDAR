@@ -82,6 +82,13 @@ jobs:
             git push
           fi
 
+      - name: Upload source snapshot for V2 review
+        uses: actions/upload-artifact@v4
+        with:
+          name: KAMANDAR-V2-SOURCE-REVIEW
+          path: project/
+          if-no-files-found: error
+
       - name: Build APK
         shell: bash
         run: |
