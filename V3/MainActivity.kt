@@ -31,6 +31,7 @@ import com.kamandar.app.data.ChartSample
 import com.kamandar.app.data.MetricSample
 import com.kamandar.app.data.SessionComparison
 import com.kamandar.app.data.SessionStore
+import com.kamandar.app.analytics.SessionStatistics
 import com.kamandar.app.monitor.DeviceMetricsReader
 import com.kamandar.app.monitor.MonitoringService
 import com.kamandar.app.ui.CombatHudView
@@ -41,7 +42,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
-import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 class MainActivity : Activity() {
@@ -575,13 +575,13 @@ class MainActivity : Activity() {
             val result = if (sorted.isEmpty()) {
                 "هیچ اتصال موفقی ثبت نشد · شکست $failures/7"
             } else {
-                val median = percentile(sorted, 0.50)
-                val p95 = percentile(sorted, 0.95)
-                val jitter = if (values.size < 2) null else values.zipWithNext().map { (a, b) -> kotlin.math.abs(b - a).toDouble() }.average()
+                val median = SessionStatistics.median(sorted)
+                val p95 = SessionStatistics.percentile(sorted, 0.95)
+                val jitter = SessionStatistics.meanAbsoluteJitter(values)
                 String.format(
                     Locale.US,
-                    "min %d ms · median %d ms · p95 %d ms · max %d ms\njitter %s · failures %d/7",
-                    sorted.first(), median, p95, sorted.last(),
+                    "min %d ms · median %.0f ms · p95 %d ms · max %d ms\njitter %s · failures %d/7",
+                    sorted.first(), median ?: 0.0, p95 ?: sorted.last(), sorted.last(),
                     jitter?.let { String.format(Locale.US, "%.1f ms", it) } ?: "N/A",
                     failures
                 )
@@ -593,11 +593,6 @@ class MainActivity : Activity() {
                 networkValue?.text = result
             }
         }
-    }
-
-    private fun percentile(sorted: List<Long>, percentile: Double): Long {
-        val index = (ceil(percentile * sorted.size).toInt() - 1).coerceIn(0, sorted.lastIndex)
-        return sorted[index]
     }
 
     private fun buildSessionsPage() {
