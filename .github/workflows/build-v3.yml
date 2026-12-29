@@ -1,0 +1,114 @@
+name: Build KAMANDAR V3 APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - v3-development
+    paths:
+      - 'V3/**'
+      - '.github/workflows/build-v3.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kamandar-v3-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout V3 development branch
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install Android SDK packages
+        run: sdkmanager "platforms;android-35" "build-tools;34.0.0" "platform-tools"
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Extract V1 baseline
+        shell: bash
+        run: |
+          unzip -q KAMANDAR_FreeFire_V1_SOURCE.zip -d project
+          BASE_DIR="$(find project -type f -name settings.gradle.kts -print -quit | xargs dirname)"
+          if [ -z "$BASE_DIR" ] || [ ! -d "$BASE_DIR/app" ]; then
+            echo "::error::Could not locate Android project in V1 source archive"
+            exit 1
+          fi
+          PROJECT_DIR="$(dirname "$BASE_DIR")/KAMANDAR_FreeFire_V3"
+          mv "$BASE_DIR" "$PROJECT_DIR"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Using project: $PROJECT_DIR"
+
+      - name: Apply KAMANDAR V3 implementation
+        shell: bash
+        run: |
+          mkdir -p "$PROJECT_DIR/app/src/main/java/com/kamandar/app/data"
+          mkdir -p "$PROJECT_DIR/app/src/main/java/com/kamandar/app/monitor"
+          mkdir -p "$PROJECT_DIR/app/src/main/java/com/kamandar/app/ui"
+          mkdir -p "$PROJECT_DIR/app/src/main/res/values"
+
+          cp V3/MainActivity.kt "$PROJECT_DIR/app/src/main/java/com/kamandar/app/MainActivity.kt"
+          cp V3/TouchLabActivity.kt "$PROJECT_DIR/app/src/main/java/com/kamandar/app/TouchLabActivity.kt"
+          cp V3/SessionStore.kt "$PROJECT_DIR/app/src/main/java/com/kamandar/app/data/SessionStore.kt"
+          cp V3/DeviceMetricsReader.kt "$PROJECT_DIR/app/src/main/java/com/kamandar/app/monitor/DeviceMetricsReader.kt"
+          cp V3/MonitoringService.kt "$PROJECT_DIR/app/src/main/java/com/kamandar/app/monitor/MonitoringService.kt"
+          cp V3/SessionChartView.kt "$PROJECT_DIR/app/src/main/java/com/kamandar/app/ui/SessionChartView.kt"
+          cp V3/CombatHudView.kt "$PROJECT_DIR/app/src/main/java/com/kamandar/app/ui/CombatHudView.kt"
+          cp V3/app.build.gradle.kts "$PROJECT_DIR/app/build.gradle.kts"
+          cp V3/settings.gradle.kts "$PROJECT_DIR/settings.gradle.kts"
+          cp V3/AndroidManifest.xml "$PROJECT_DIR/app/src/main/AndroidManifest.xml"
+          cp V3/styles.xml "$PROJECT_DIR/app/src/main/res/values/styles.xml"
+          cp V3/README_FA.md "$PROJECT_DIR/README_FA.md"
+          cp V3/QA_CHECKLIST_FA.md "$PROJECT_DIR/QA_CHECKLIST_FA.md"
+
+          echo "=== V3 identity ==="
+          grep -nE 'applicationId|versionCode|versionName|targetSdk' "$PROJECT_DIR/app/build.gradle.kts"
+          echo "=== Foreground monitor manifest ==="
+          grep -nE 'FOREGROUND_SERVICE|specialUse|MonitoringService' "$PROJECT_DIR/app/src/main/AndroidManifest.xml"
+
+      - name: Package complete V3 source snapshot
+        shell: bash
+        run: |
+          PROJECT_NAME="$(basename "$PROJECT_DIR")"
+          (cd "$(dirname "$PROJECT_DIR")" && zip -qr "$GITHUB_WORKSPACE/KAMANDAR-V3-SOURCE.zip" "$PROJECT_NAME")
+          unzip -t "$GITHUB_WORKSPACE/KAMANDAR-V3-SOURCE.zip"
+
+      - name: Build and test V3 Debug APK
+        shell: bash
+        run: |
+          gradle -p "$PROJECT_DIR" clean testDebugUnitTest assembleDebug --no-daemon
+          find "$PROJECT_DIR/app/build/outputs/apk" -type f -name '*.apk' -print
+
+      - name: Upload V3 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: KAMANDAR-V3-APK
+          path: project/**/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload V3 source snapshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: KAMANDAR-V3-SOURCE
+          path: KAMANDAR-V3-SOURCE.zip
+          if-no-files-found: error
+          retention-days: 30
