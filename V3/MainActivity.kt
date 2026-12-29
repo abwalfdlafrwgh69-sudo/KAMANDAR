@@ -164,6 +164,12 @@ class MainActivity : Activity() {
             store.recoverInterruptedSessions()
             return
         }
+        val savedStatus = store.getSessionStatus(storedId)
+        if (savedStatus != "ACTIVE") {
+            clearActiveSessionState()
+            store.recoverInterruptedSessions()
+            return
+        }
         val foregroundRunning = isMonitoringServiceRunning()
         when {
             storedMode == "FOREGROUND" && foregroundRunning -> {
@@ -811,6 +817,7 @@ class MainActivity : Activity() {
                 val serviceIntent = Intent(this, MonitoringService::class.java).apply {
                     action = MonitoringService.ACTION_START
                     putExtra(MonitoringService.EXTRA_SESSION_ID, id)
+                    putExtra(MonitoringService.EXTRA_SAMPLE_INTERVAL, intervalFor(profile))
                 }
                 if (Build.VERSION.SDK_INT >= 26) startForegroundService(serviceIntent) else startService(serviceIntent)
             } catch (error: Exception) {
