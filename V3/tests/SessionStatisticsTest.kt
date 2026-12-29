@@ -13,7 +13,7 @@ class SessionStatisticsTest {
 
     @Test
     fun p95UsesNearestRankAndSortsInput() {
-        assertEquals(50L, SessionStatistics.percentile(listOf(50, 10, 40, 20, 30), 0.95))
+        assertEquals(50L, SessionStatistics.percentile(listOf(50, 10, 40, 20, 30), 0.95)!!)
     }
 
     @Test
