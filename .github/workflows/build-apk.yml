@@ -42,6 +42,19 @@ jobs:
           echo "=== Build files ==="
           find project \( -name build.gradle -o -name build.gradle.kts \) -print
 
+      - name: Inspect failing Kotlin source
+        shell: bash
+        run: |
+          SOURCE_FILE="$(find project -type f -path '*/app/src/main/java/com/kamandar/app/MainActivity.kt' -print -quit)"
+          if [ -z "$SOURCE_FILE" ]; then
+            echo "::error::MainActivity.kt was not found"
+            exit 1
+          fi
+          echo "=== MainActivity imports and declarations ==="
+          nl -ba "$SOURCE_FILE" | sed -n '1,70p'
+          echo "=== MainActivity around compiler error ==="
+          nl -ba "$SOURCE_FILE" | sed -n '130,165p'
+
       - name: Build APK
         shell: bash
         run: |
