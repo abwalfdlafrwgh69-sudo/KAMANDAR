@@ -57,6 +57,9 @@ class MainActivity : Activity() {
 
     private val handler = Handler(Looper.getMainLooper())
     private val io = Executors.newSingleThreadExecutor()
+    private val monitorExecutor = Executors.newSingleThreadExecutor()
+    private var activityResumed = false
+    private var inAppSampleInFlight = false
     private lateinit var store: SessionStore
     private lateinit var metricsReader: DeviceMetricsReader
     private val prefs by lazy { getSharedPreferences("kamandar_v3", MODE_PRIVATE) }
@@ -90,16 +93,28 @@ class MainActivity : Activity() {
 
     private val inAppSampler = object : Runnable {
         override fun run() {
-            if (isFinishing) return
-            val sample = metricsReader.capture()
-            currentMetrics = sample
-            renderMetricValues()
+            if (!activityResumed || isFinishing || inAppSampleInFlight) return
+            inAppSampleInFlight = true
             val id = activeSessionId
-            if (id != null && activeMode == "APP") {
-                store.recordSample(id, sample)
-                checkNetworkChange(id, sample.networkType)
+            val shouldRecord = id != null && activeMode == "APP"
+            monitorExecutor.execute {
+                val sample = try { metricsReader.capture() } catch (_: Exception) { null }
+                if (sample != null && shouldRecord && id != null) {
+                    try {
+                        store.recordSample(id, sample)
+                        checkNetworkChange(id, sample.networkType)
+                    } catch (_: Exception) {}
+                }
+                runOnUiThread {
+                    inAppSampleInFlight = false
+                    if (!activityResumed || isFinishing) return@runOnUiThread
+                    if (sample != null) {
+                        currentMetrics = sample
+                        renderMetricValues()
+                    }
+                    handler.postDelayed(this, intervalFor(profile))
+                }
             }
-            handler.postDelayed(this, intervalFor(profile))
         }
     }
 
@@ -203,6 +218,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        activityResumed = true
         handler.removeCallbacks(inAppSampler)
         if (activeMode != "FOREGROUND") {
             handler.post(inAppSampler)
@@ -212,6 +228,7 @@ class MainActivity : Activity() {
     }
 
     override fun onPause() {
+        activityResumed = false
         if (activeMode == "APP") {
             handler.removeCallbacks(inAppSampler)
             activeSessionId?.let { store.addEvent(it, "APP_PAUSED", "Sampling paused while KAMANDAR was not visible") }
@@ -223,6 +240,7 @@ class MainActivity : Activity() {
         handler.removeCallbacksAndMessages(null)
         try { unregisterReceiver(serviceReceiver) } catch (_: Exception) {}
         io.shutdownNow()
+        monitorExecutor.shutdownNow()
         try { store.close() } catch (_: Exception) {}
         super.onDestroy()
     }
