@@ -105,6 +105,17 @@ class MainActivity : Activity() {
 
     private val serviceReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == MonitoringService.ACTION_SESSION_ENDED) {
+                val endedId = intent.getLongExtra(MonitoringService.EXTRA_SESSION_ID, -1L)
+                if (endedId > 0L && activeSessionId == endedId) {
+                    clearActiveSessionState()
+                    runOnUiThread {
+                        refreshSessionControls()
+                        if (activeTab == 0) renderTab(0)
+                    }
+                }
+                return
+            }
             if (intent?.action != MonitoringService.ACTION_SNAPSHOT) return
             val sample = MetricSample(
                 capturedAt = System.currentTimeMillis(),
@@ -172,9 +183,16 @@ class MainActivity : Activity() {
     }
 
     private fun registerMetricReceiver() {
-        val filter = IntentFilter(MonitoringService.ACTION_SNAPSHOT)
-        if (Build.VERSION.SDK_INT >= 33) registerReceiver(serviceReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
-        else @Suppress("DEPRECATION") registerReceiver(serviceReceiver, filter)
+        val filter = IntentFilter().apply {
+            addAction(MonitoringService.ACTION_SNAPSHOT)
+            addAction(MonitoringService.ACTION_SESSION_ENDED)
+        }
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(serviceReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            registerReceiver(serviceReceiver, filter)
+        }
     }
 
     override fun onResume() {
