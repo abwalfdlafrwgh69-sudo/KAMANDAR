@@ -43,15 +43,17 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Extract V1 baseline
+      - name: Extract and rename V1 baseline for V2
         shell: bash
         run: |
           unzip -q KAMANDAR_FreeFire_V1_SOURCE.zip -d project
-          PROJECT_DIR="$(find project -type f -name settings.gradle.kts -print -quit | xargs dirname)"
-          if [ -z "$PROJECT_DIR" ] || [ ! -d "$PROJECT_DIR/app" ]; then
+          BASE_DIR="$(find project -type f -name settings.gradle.kts -print -quit | xargs dirname)"
+          if [ -z "$BASE_DIR" ] || [ ! -d "$BASE_DIR/app" ]; then
             echo "::error::Could not locate the Android project in the source archive"
             exit 1
           fi
+          PROJECT_DIR="$(dirname "$BASE_DIR")/KAMANDAR_FreeFire_V2"
+          mv "$BASE_DIR" "$PROJECT_DIR"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "Using project: $PROJECT_DIR"
 
@@ -62,7 +64,10 @@ jobs:
           cp V2/MainActivity.kt "$PROJECT_DIR/app/src/main/java/com/kamandar/app/MainActivity.kt"
           cp V2/TouchLabActivity.kt "$PROJECT_DIR/app/src/main/java/com/kamandar/app/TouchLabActivity.kt"
           cp V2/app.build.gradle.kts "$PROJECT_DIR/app/build.gradle.kts"
+          cp V2/settings.gradle.kts "$PROJECT_DIR/settings.gradle.kts"
           cp V2/styles.xml "$PROJECT_DIR/app/src/main/res/values/styles.xml"
+          cp V2/README_FA.md "$PROJECT_DIR/README_FA.md"
+          cp V2/QA_CHECKLIST_FA.md "$PROJECT_DIR/QA_CHECKLIST_FA.md"
           sed -i 's/android:label="KAMANDAR"/android:label="KAMANDAR V2"/' "$PROJECT_DIR/app/src/main/AndroidManifest.xml"
           grep -nE 'versionCode|versionName|applicationId' "$PROJECT_DIR/app/build.gradle.kts"
           grep -n 'android:label' "$PROJECT_DIR/app/src/main/AndroidManifest.xml"
