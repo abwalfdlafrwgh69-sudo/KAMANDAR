@@ -8,7 +8,7 @@ on:
       - '.github/workflows/build-apk.yml'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -42,7 +42,7 @@ jobs:
           echo "=== Build files ==="
           find project \( -name build.gradle -o -name build.gradle.kts \) -print
 
-      - name: Inspect failing Kotlin source
+      - name: Fix ScrollView property and update source archive
         shell: bash
         run: |
           SOURCE_FILE="$(find project -type f -path '*/app/src/main/java/com/kamandar/app/MainActivity.kt' -print -quit)"
@@ -50,10 +50,37 @@ jobs:
             echo "::error::MainActivity.kt was not found"
             exit 1
           fi
-          echo "=== MainActivity imports and declarations ==="
-          nl -ba "$SOURCE_FILE" | sed -n '1,70p'
-          echo "=== MainActivity around compiler error ==="
-          nl -ba "$SOURCE_FILE" | sed -n '130,165p'
+
+          if grep -Fq 'fillViewport = true' "$SOURCE_FILE"; then
+            sed -i 's/^[[:space:]]*fillViewport = true[[:space:]]*$/            setFillViewport(true)/' "$SOURCE_FILE"
+          elif ! grep -Fq 'setFillViewport(true)' "$SOURCE_FILE"; then
+            echo "::error::Expected ScrollView fillViewport line was not found"
+            exit 1
+          fi
+
+          echo "=== Corrected MainActivity.kt ==="
+          nl -ba "$SOURCE_FILE" | sed -n '143,153p'
+
+          SETTINGS_FILE="$(find project -type f \\( -name settings.gradle -o -name settings.gradle.kts \\) -print -quit)"
+          if [ -z "$SETTINGS_FILE" ]; then
+            echo "::error::Gradle settings file was not found"
+            exit 1
+          fi
+          PROJECT_ROOT="$(dirname "$SETTINGS_FILE")"
+          PROJECT_NAME="$(basename "$PROJECT_ROOT")"
+
+          rm -f KAMANDAR_FreeFire_V1_SOURCE.zip
+          (cd project && zip -qr ../KAMANDAR_FreeFire_V1_SOURCE.zip "$PROJECT_NAME")
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add KAMANDAR_FreeFire_V1_SOURCE.zip
+          if git diff --cached --quiet; then
+            echo "Source archive already contains the fix."
+          else
+            git commit -m "Fix ScrollView fillViewport Kotlin source [skip ci]"
+            git push
+          fi
 
       - name: Build APK
         shell: bash
