@@ -130,6 +130,15 @@ class SessionStore(context: Context) : SQLiteOpenHelper(
         writableDatabase.update("sessions", values, "id=?", arrayOf(sessionId.toString()))
     }
 
+    fun getSessionStatus(sessionId: Long): String? {
+        readableDatabase.rawQuery(
+            "SELECT status FROM sessions WHERE id=? LIMIT 1",
+            arrayOf(sessionId.toString())
+        ).use { cursor ->
+            return if (cursor.moveToFirst()) cursor.getString(0) else null
+        }
+    }
+
     fun addEvent(sessionId: Long, type: String, detail: String) {
         val values = ContentValues().apply {
             put("session_id", sessionId)
