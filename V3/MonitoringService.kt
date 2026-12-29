@@ -21,7 +21,9 @@ class MonitoringService : Service() {
         const val ACTION_START = "com.kamandar.app.action.START_MONITOR"
         const val ACTION_STOP = "com.kamandar.app.action.STOP_MONITOR"
         const val ACTION_SNAPSHOT = "com.kamandar.app.action.METRICS_SNAPSHOT"
+        const val ACTION_SESSION_ENDED = "com.kamandar.app.action.SESSION_ENDED"
         const val EXTRA_SESSION_ID = "session_id"
+        const val EXTRA_END_STATUS = "end_status"
         const val EXTRA_CPU = "cpu_pct"
         const val EXTRA_RAM = "ram_mb"
         const val EXTRA_TEMP = "battery_temp"
@@ -170,6 +172,12 @@ class MonitoringService : Service() {
             try {
                 store.addEvent(sessionId, "MONITOR_STOPPED", status)
                 store.finishSession(sessionId, status)
+                sendBroadcast(
+                    Intent(ACTION_SESSION_ENDED).setPackage(packageName).apply {
+                        putExtra(EXTRA_SESSION_ID, sessionId)
+                        putExtra(EXTRA_END_STATUS, status)
+                    }
+                )
             } catch (error: Exception) {
                 Log.w("KamandarMonitor", "Could not finish session", error)
             }
