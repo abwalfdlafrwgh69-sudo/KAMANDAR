@@ -337,20 +337,20 @@ class MainActivity : Activity() {
     private fun buildDevicePage() {
         brand()
         section("وضعیت سخت‌افزار")
-        val items = listOf(
-            "CPU" to { cpuText = addDeviceValue() },
-            "RAM آزاد" to { ramText = addDeviceValue() },
-            "دمای باتری" to { tempText = addDeviceValue() },
-            "وضعیت حرارتی" to { thermalText = addDeviceValue() },
-            "نرخ نوسازی نمایشگر" to { refreshText = addDeviceValue() }
-        )
-        items.forEach { (name, assign) ->
+        val items = listOf("CPU", "RAM آزاد", "دمای باتری", "وضعیت حرارتی", "نرخ نوسازی نمایشگر")
+        items.forEach { name ->
             val c = card()
             c.addView(label(name, 11f, red, true))
             gap(c, 5)
             val value = label("—", 21f, white, true)
             c.addView(value)
-            assign(value)
+            when (name) {
+                "CPU" -> cpuText = value
+                "RAM آزاد" -> ramText = value
+                "دمای باتری" -> tempText = value
+                "وضعیت حرارتی" -> thermalText = value
+                else -> refreshText = value
+            }
             page.addView(c)
             gap(page, 8)
         }
@@ -361,8 +361,6 @@ class MainActivity : Activity() {
         page.addView(note)
         updateMetrics()
     }
-
-    private fun addDeviceValue(): TextView = label("—", 21f, white, true)
 
     private fun buildNetworkPage() {
         brand()
