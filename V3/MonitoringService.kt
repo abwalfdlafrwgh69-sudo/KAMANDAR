@@ -24,6 +24,7 @@ class MonitoringService : Service() {
         const val ACTION_SESSION_ENDED = "com.kamandar.app.action.SESSION_ENDED"
         const val EXTRA_SESSION_ID = "session_id"
         const val EXTRA_END_STATUS = "end_status"
+        const val EXTRA_SAMPLE_INTERVAL = "sample_interval"
         const val EXTRA_CPU = "cpu_pct"
         const val EXTRA_RAM = "ram_mb"
         const val EXTRA_TEMP = "battery_temp"
@@ -33,9 +34,10 @@ class MonitoringService : Service() {
         const val EXTRA_NETWORK = "network_type"
         private const val CHANNEL_ID = "kamandar_v3_session_monitor"
         private const val NOTIFICATION_ID = 3303
-        private const val SAMPLE_INTERVAL_MS = 2500L
+        private const val DEFAULT_SAMPLE_INTERVAL_MS = 3500L
     }
 
+    private var sampleIntervalMs = DEFAULT_SAMPLE_INTERVAL_MS
     private var workerThread: HandlerThread? = null
     private var worker: Handler? = null
     private var sessionId: Long = -1L
@@ -64,7 +66,7 @@ class MonitoringService : Service() {
                 Log.w("KamandarMonitor", "Metric sample failed", error)
                 try { store.addEvent(sessionId, "SAMPLE_ERROR", error.javaClass.simpleName) } catch (_: Exception) {}
             }
-            worker?.postDelayed(this, SAMPLE_INTERVAL_MS)
+            worker?.postDelayed(this, sampleIntervalMs)
         }
     }
 
@@ -85,6 +87,8 @@ class MonitoringService : Service() {
             }
             ACTION_START -> {
                 sessionId = intent.getLongExtra(EXTRA_SESSION_ID, -1L)
+                sampleIntervalMs = intent.getLongExtra(EXTRA_SAMPLE_INTERVAL, DEFAULT_SAMPLE_INTERVAL_MS)
+                    .coerceIn(2000L, 10000L)
                 if (sessionId <= 0L) {
                     stopSelf(startId)
                     return START_NOT_STICKY
