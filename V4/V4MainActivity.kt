@@ -3,6 +3,9 @@ package com.kamandar.app
 import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.IntentFilter
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -65,6 +68,19 @@ class V4MainActivity : Activity() {
     private var pendingGame: Pair<String, String>? = null
     private var resumed = false
 
+    private val sessionEndedReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action != MonitoringService.ACTION_SESSION_ENDED) return
+            val endedId = intent.getLongExtra(MonitoringService.EXTRA_SESSION_ID, -1L)
+            if (activeSessionId == null || activeSessionId == endedId) {
+                activeSessionId = null
+                getSharedPreferences("kamandar_v4", MODE_PRIVATE).edit().remove("active_session_id").apply()
+                if (::sessionState.isInitialized) sessionState.text = "SESSION   COMPLETED"
+                refreshHistory()
+            }
+        }
+    }
+
     private val metricsTask = object : Runnable {
         override fun run() {
             if (!resumed) return
@@ -79,7 +95,7 @@ class V4MainActivity : Activity() {
                         metricsState.text = "CPU LOAD   $cpu      FREE RAM   $ram\nBATTERY TEMP   $temp      THERMAL   ${sample.thermalStatus}\nDISPLAY REFRESH   $hz      NETWORK   ${sample.networkType}"
                         fpsState.text = "GAME FPS   NOT AVAILABLE\nDISPLAY REFRESH   $hz\nAndroid does not expose a reliable per-game FPS value to this app on this device."
                     }
-                    if (resumed) ui.postDelayed(this, when (profile) {
+                    if (resumed) ui.postDelayed(this, if (focusMode) 10000L else when (profile) {
                         "PERFORMANCE" -> 2500L
                         "BATTERY SAVER" -> 6500L
                         else -> 4000L
@@ -101,7 +117,16 @@ class V4MainActivity : Activity() {
         densityController = RootDensityController(this)
         profile = getSharedPreferences("kamandar_v4", MODE_PRIVATE).getString("profile", "BALANCED") ?: "BALANCED"
         focusMode = getSharedPreferences("kamandar_v4", MODE_PRIVATE).getBoolean("focus_mode", false)
+        activeSessionId = getSharedPreferences("kamandar_v4", MODE_PRIVATE)
+            .getLong("active_session_id", -1L).takeIf { it > 0L }
         buildUi()
+        val sessionFilter = IntentFilter(MonitoringService.ACTION_SESSION_ENDED)
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(sessionEndedReceiver, sessionFilter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            registerReceiver(sessionEndedReceiver, sessionFilter)
+        }
         refreshHistory()
     }
 
@@ -122,6 +147,7 @@ class V4MainActivity : Activity() {
         resumed = false
         ui.removeCallbacksAndMessages(null)
         io.shutdownNow()
+        try { unregisterReceiver(sessionEndedReceiver) } catch (_: Exception) {}
         try { store.close() } catch (_: Exception) {}
         super.onDestroy()
     }
@@ -218,7 +244,6 @@ class V4MainActivity : Activity() {
         densityInput = EditText(this).apply {
             setSingleLine(true)
             inputType = android.text.InputType.TYPE_CLASS_NUMBER
-            setText("640")
             textSize = 16f
             setTextColor(white)
             setPadding(dp(12), 0, dp(12), 0)
@@ -237,7 +262,10 @@ class V4MainActivity : Activity() {
 
         addSectionTitle("02  /  ULTIMATE GAMING MODE", "Launch Free Fire with a visible monitoring session. No game files or anti-cheat changes.")
         val ultimate = block()
-        sessionState = label("SESSION   READY  •  NO ACTIVE SESSION", 12f, green, true)
+        sessionState = label(
+            if (activeSessionId != null) "SESSION   ACTIVE  •  MONITOR MAY BE RUNNING" else "SESSION   READY  •  NO ACTIVE SESSION",
+            12f, green, true
+        )
         ultimate.addView(sessionState)
         ultimate.addView(makeButton("START SESSION + LAUNCH FREE FIRE", true) { chooseAndLaunchGame() }, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(10) })
         ultimate.addView(makeButton("STOP SESSION", false) { stopSession() }, LinearLayout.LayoutParams(-1, dp(45)).apply { topMargin = dp(7) })
@@ -426,10 +454,11 @@ class V4MainActivity : Activity() {
         try {
             val id = store.createSession(name, "FOREGROUND", profile)
             activeSessionId = id
+            getSharedPreferences("kamandar_v4", MODE_PRIVATE).edit().putLong("active_session_id", id).apply()
             val serviceIntent = Intent(this, MonitoringService::class.java).apply {
                 action = MonitoringService.ACTION_START
                 putExtra(MonitoringService.EXTRA_SESSION_ID, id)
-                putExtra(MonitoringService.EXTRA_SAMPLE_INTERVAL, when (profile) {
+                putExtra(MonitoringService.EXTRA_SAMPLE_INTERVAL, if (focusMode) 10000L else when (profile) {
                     "PERFORMANCE" -> 2500L
                     "BATTERY SAVER" -> 6500L
                     else -> 4000L
@@ -446,6 +475,7 @@ class V4MainActivity : Activity() {
             startActivity(launch)
         } catch (error: Exception) {
             activeSessionId = null
+            getSharedPreferences("kamandar_v4", MODE_PRIVATE).edit().remove("active_session_id").apply()
             sessionState.text = "SESSION   START FAILED"
             Toast.makeText(this, "Unable to start session: ${error.javaClass.simpleName}", Toast.LENGTH_LONG).show()
         }
@@ -459,6 +489,7 @@ class V4MainActivity : Activity() {
         try {
             startService(Intent(this, MonitoringService::class.java).setAction(MonitoringService.ACTION_STOP))
             activeSessionId = null
+            getSharedPreferences("kamandar_v4", MODE_PRIVATE).edit().remove("active_session_id").apply()
             sessionState.text = "SESSION   STOP REQUESTED"
             refreshHistory()
         } catch (error: Exception) {
@@ -486,7 +517,7 @@ class V4MainActivity : Activity() {
             val sorted = times.sorted()
             val median = if (sorted.isEmpty()) null else sorted[sorted.size / 2]
             val max = sorted.maxOrNull()
-            val jitter = if (sorted.size < 2) null else sorted.zipWithNext().map { abs(it.second - it.first) }.average().roundToInt()
+            val jitter = if (times.size < 2) null else times.zipWithNext().map { abs(it.second - it.first) }.average().roundToInt()
             runOnUiThread {
                 networkState.text = if (median == null) {
                     "TEST FAILED  •  $failed / 7 CONNECTIONS FAILED"
