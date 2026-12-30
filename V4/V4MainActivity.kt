@@ -119,6 +119,11 @@ class V4MainActivity : Activity() {
         focusMode = getSharedPreferences("kamandar_v4", MODE_PRIVATE).getBoolean("focus_mode", false)
         activeSessionId = getSharedPreferences("kamandar_v4", MODE_PRIVATE)
             .getLong("active_session_id", -1L).takeIf { it > 0L }
+        if (activeSessionId?.let { store.getSessionStatus(it) != "ACTIVE" } == true) {
+            activeSessionId = null
+            getSharedPreferences("kamandar_v4", MODE_PRIVATE).edit().remove("active_session_id").apply()
+        }
+        store.recoverInterruptedSessions(activeSessionId)
         buildUi()
         val sessionFilter = IntentFilter(MonitoringService.ACTION_SESSION_ENDED)
         if (Build.VERSION.SDK_INT >= 33) {
@@ -194,6 +199,7 @@ class V4MainActivity : Activity() {
         }
 
     private fun buildUi() {
+        if (::page.isInitialized) page.removeAllViews()
         val scroll = ScrollView(this).apply {
             setBackgroundColor(bg)
             isFillViewport = true
