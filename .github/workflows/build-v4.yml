@@ -75,6 +75,7 @@ jobs:
           cp V3/MonitoringService.kt "$PROJECT_DIR/app/src/main/java/com/kamandar/app/monitor/MonitoringService.kt"
           cp V3/SessionChartView.kt "$PROJECT_DIR/app/src/main/java/com/kamandar/app/ui/SessionChartView.kt"
           cp V3/CombatHudView.kt "$PROJECT_DIR/app/src/main/java/com/kamandar/app/ui/CombatHudView.kt"
+          sed -i 's/V3  \/  SESSION INTELLIGENCE/V4  \/  SYSTEM TELEMETRY/' "$PROJECT_DIR/app/src/main/java/com/kamandar/app/ui/CombatHudView.kt"
           cp V3/SessionStatistics.kt "$PROJECT_DIR/app/src/main/java/com/kamandar/app/analytics/SessionStatistics.kt"
           cp V3/tests/SessionStatisticsTest.kt "$PROJECT_DIR/app/src/test/java/com/kamandar/app/analytics/SessionStatisticsTest.kt"
 
