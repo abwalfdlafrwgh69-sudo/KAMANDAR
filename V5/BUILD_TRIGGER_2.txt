@@ -1,0 +1,1 @@
+Rebuild KAMANDAR V5 after Android SDK workflow fix and Persian UI formatting correction.
