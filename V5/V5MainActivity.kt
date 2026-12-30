@@ -256,7 +256,7 @@ class V5MainActivity : Activity() {
         })
         body.addView(section("انیمیشن‌های اندروید", "سه مقیاس انیمیشن روی صفر قرار می‌گیرند"))
         body.addView(card().apply {
-            addView(txt("• انیمیشن پنجره\\n• انیمیشن جابه‌جایی\\n• مدت انیمیشن‌ساز", 12f, muted).apply { setPadding(0, 0, 0, dp(10)) })
+            addView(txt("• انیمیشن پنجره\n• انیمیشن جابه‌جایی\n• مدت انیمیشن‌ساز", 12f, muted).apply { setPadding(0, 0, 0, dp(10)) })
             addView(btn("اعمال هر سه گزینه روی ۰x", true) { animationsZero() }, full())
             addView(btn("بازگردانی مقادیر قبلی", false) { animationsRestore() }, full().apply { topMargin = dp(7) })
             addView(txt("مقادیر فعلی قبل از تغییر ذخیره می‌شوند.", 10f, muted).apply { setPadding(0, dp(8), 0, 0) })
@@ -298,7 +298,7 @@ class V5MainActivity : Activity() {
         })
         body.addView(section("محدودیت‌ها", "گزارش شفاف امکانات برنامه"))
         body.addView(card().apply {
-            addView(txt("• عدم تغییر فایل یا پردازش بازی\\n• عدم اجرای ماکرو یا لمس خودکار\\n• عدم اورکلاک یا خاموش‌کردن محافظ دما\\n• عدم بستن اجباری برنامه‌های دیگر\\n• نمایش FPS فقط در صورت دریافت دادهٔ واقعی", 11f, muted))
+            addView(txt("• عدم تغییر فایل یا پردازش بازی\n• عدم اجرای ماکرو یا لمس خودکار\n• عدم اورکلاک یا خاموش‌کردن محافظ دما\n• عدم بستن اجباری برنامه‌های دیگر\n• نمایش FPS فقط در صورت دریافت دادهٔ واقعی", 11f, muted))
         })
         history()
     }
@@ -460,7 +460,7 @@ class V5MainActivity : Activity() {
                 val ram = sample?.ramAvailableMb?.let { String.format(Locale.US, "%.0f MB", it) } ?: "نامشخص"
                 val temp = sample?.batteryTempC?.let { String.format(Locale.US, "%.1f°C", it) } ?: "نامشخص"
                 val hz = sample?.displayRefreshHz?.let { String.format(Locale.US, "%.0f Hz", it) } ?: "نامشخص"
-                metricsInfo?.text = "بار پردازنده: $cpu\\nرم آزاد: $ram\\nدمای باتری: $temp\\nنرخ نوسازی نمایشگر: $hz"
+                metricsInfo?.text = "بار پردازنده: $cpu\nرم آزاد: $ram\nدمای باتری: $temp\nنرخ نوسازی نمایشگر: $hz"
                 thermalInfo?.text = "وضعیت حرارتی سیستم: " + thermal.second
                 if (alerts && thermal.first >= PowerManager.THERMAL_STATUS_SEVERE && thermal.first != lastThermalWarning) {
                     lastThermalWarning = thermal.first
@@ -504,7 +504,7 @@ class V5MainActivity : Activity() {
             val sorted = values.sorted()
             runOnUiThread {
                 networkInfo?.text = if (sorted.isEmpty()) "آزمایش ناموفق؛ خطا در $failed مورد از ۵." else
-                    "میانه: " + sorted[sorted.size / 2] + " ms | بیشترین: " + sorted.last() + " ms\\nخطا: $failed از ۵. این پینگ سرور بازی نیست."
+                    "میانه: " + sorted[sorted.size / 2] + " ms | بیشترین: " + sorted.last() + " ms\nخطا: $failed از ۵. این پینگ سرور بازی نیست."
             }
         }
     }
@@ -512,8 +512,8 @@ class V5MainActivity : Activity() {
     private fun history() {
         try {
             val items = store.getRecentSessions(5)
-            historyInfo?.text = if (items.isEmpty()) "هنوز جلسه‌ای ثبت نشده است." else items.joinToString("\\n\\n") {
-                "بازی: " + it.gameName + "\\nوضعیت: " + it.status + "\\nنمونه‌ها: " + it.sampleCount
+            historyInfo?.text = if (items.isEmpty()) "هنوز جلسه‌ای ثبت نشده است." else items.joinToString("\n\n") {
+                "بازی: " + it.gameName + "\nوضعیت: " + it.status + "\nنمونه‌ها: " + it.sampleCount
             }
         } catch (e: Exception) { historyInfo?.text = "خطا در خواندن سابقه: " + e.javaClass.simpleName }
     }
