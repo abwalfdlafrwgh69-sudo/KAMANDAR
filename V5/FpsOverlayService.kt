@@ -19,6 +19,7 @@ import android.os.IBinder
 import android.provider.Settings
 import android.view.Gravity
 import android.view.WindowManager
+import android.view.View
 import android.widget.TextView
 import com.kamandar.app.V5MainActivity
 import com.kamandar.app.R
@@ -117,7 +118,7 @@ class FpsOverlayService : Service() {
             setTextColor(Color.WHITE)
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
             gravity = Gravity.CENTER
-            textDirection = TextView.TEXT_DIRECTION_RTL
+            textDirection = View.TEXT_DIRECTION_RTL
             setPadding(dp(13), dp(9), dp(13), dp(9))
             background = GradientDrawable().apply {
                 setColor(0xE8171921.toInt())
@@ -126,8 +127,9 @@ class FpsOverlayService : Service() {
             }
             elevation = dp(8).toFloat()
         }
+        @Suppress("DEPRECATION")
         val type = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-            else @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE
+            else WindowManager.LayoutParams.TYPE_PHONE
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -171,8 +173,9 @@ class FpsOverlayService : Service() {
         }
         val openPending = PendingIntent.getActivity(this, 5507, openIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        @Suppress("DEPRECATION")
         val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL_ID)
-            else @Suppress("DEPRECATION") Notification.Builder(this)
+            else Notification.Builder(this)
         return builder.setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle("KAMANDAR • نمایش FPS")
             .setContentText("پایش فریم بازی فعال است؛ برای توقف از همین اعلان استفاده کن.")
@@ -186,14 +189,16 @@ class FpsOverlayService : Service() {
 
     private fun stopOverlay() {
         worker?.removeCallbacks(sampleTask)
-        if (enabledStats) worker?.post { runRootCommand("dumpsys SurfaceFlinger --timestats -disable") }
-        enabledStats = false
-        main.post {
-            try { overlayText?.let { windowManager?.removeView(it) } } catch (_: Exception) {}
-            overlayText = null
-            windowManager = null
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
+        worker?.post {
+            if (enabledStats) runRootCommand("dumpsys SurfaceFlinger --timestats -disable")
+            enabledStats = false
+            main.post {
+                try { overlayText?.let { windowManager?.removeView(it) } } catch (_: Exception) {}
+                overlayText = null
+                windowManager = null
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf()
+            }
         }
     }
 
@@ -223,9 +228,6 @@ class FpsOverlayService : Service() {
 
     override fun onDestroy() {
         worker?.removeCallbacksAndMessages(null)
-        if (enabledStats) {
-            try { worker?.post { runRootCommand("dumpsys SurfaceFlinger --timestats -disable") } } catch (_: Exception) {}
-        }
         try { overlayText?.let { windowManager?.removeView(it) } } catch (_: Exception) {}
         overlayText = null
         workerThread?.quitSafely()
