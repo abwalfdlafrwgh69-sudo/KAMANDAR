@@ -1,0 +1,70 @@
+name: Build KAMANDAR V5
+on:
+  workflow_dispatch:
+  push:
+    branches: [v5-development]
+    paths: ["V5/**", "V3/**", ".github/workflows/build-v5.yml"]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager "platforms;android-35" "build-tools;34.0.0" "platform-tools"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Build from V1 baseline and V5 sources
+        shell: bash
+        run: |
+          unzip -q KAMANDAR_FreeFire_V1_SOURCE.zip -d project
+          BASE_DIR="$(find project -type f -name settings.gradle.kts -print -quit | xargs dirname)"
+          test -n "$BASE_DIR" && test -d "$BASE_DIR/app"
+          PROJECT_DIR="$(dirname "$BASE_DIR")/KAMANDAR_FreeFire_V5"
+          mv "$BASE_DIR" "$PROJECT_DIR"
+          mkdir -p "$PROJECT_DIR/app/src/main/java/com/kamandar/app/data"
+          mkdir -p "$PROJECT_DIR/app/src/main/java/com/kamandar/app/monitor"
+          mkdir -p "$PROJECT_DIR/app/src/main/java/com/kamandar/app/system"
+          mkdir -p "$PROJECT_DIR/app/src/main/java/com/kamandar/app/ui"
+          mkdir -p "$PROJECT_DIR/app/src/main/java/com/kamandar/app/analytics"
+          mkdir -p "$PROJECT_DIR/app/src/test/java/com/kamandar/app/monitor"
+          mkdir -p "$PROJECT_DIR/app/src/test/java/com/kamandar/app/analytics"
+          mkdir -p "$PROJECT_DIR/app/src/main/res/values"
+          cp V3/MainActivity.kt "$PROJECT_DIR/app/src/main/java/com/kamandar/app/MainActivity.kt"
+          cp V3/TouchLabActivity.kt "$PROJECT_DIR/app/src/main/java/com/kamandar/app/TouchLabActivity.kt"
+          cp V3/SessionStore.kt "$PROJECT_DIR/app/src/main/java/com/kamandar/app/data/SessionStore.kt"
+          cp V3/DeviceMetricsReader.kt "$PROJECT_DIR/app/src/main/java/com/kamandar/app/monitor/DeviceMetricsReader.kt"
+          cp V3/MonitoringService.kt "$PROJECT_DIR/app/src/main/java/com/kamandar/app/monitor/MonitoringService.kt"
+          cp V3/SessionChartView.kt "$PROJECT_DIR/app/src/main/java/com/kamandar/app/ui/SessionChartView.kt"
+          cp V3/CombatHudView.kt "$PROJECT_DIR/app/src/main/java/com/kamandar/app/ui/CombatHudView.kt"
+          cp V3/SessionStatistics.kt "$PROJECT_DIR/app/src/main/java/com/kamandar/app/analytics/SessionStatistics.kt"
+          cp V3/tests/SessionStatisticsTest.kt "$PROJECT_DIR/app/src/test/java/com/kamandar/app/analytics/SessionStatisticsTest.kt"
+          sed -i -e 's/import com.kamandar.app.MainActivity/import com.kamandar.app.V5MainActivity/' -e 's/Intent(this, MainActivity::class.java)/Intent(this, V5MainActivity::class.java)/g' "$PROJECT_DIR/app/src/main/java/com/kamandar/app/monitor/MonitoringService.kt"
+          cp V5/V5MainActivity.kt "$PROJECT_DIR/app/src/main/java/com/kamandar/app/V5MainActivity.kt"
+          cp V5/V5RootController.kt "$PROJECT_DIR/app/src/main/java/com/kamandar/app/system/V5RootController.kt"
+          cp V5/SurfaceFlingerFpsReader.kt "$PROJECT_DIR/app/src/main/java/com/kamandar/app/monitor/SurfaceFlingerFpsReader.kt"
+          cp V5/FpsOverlayService.kt "$PROJECT_DIR/app/src/main/java/com/kamandar/app/monitor/FpsOverlayService.kt"
+          cp V5/tests/SurfaceFlingerFpsParserTest.kt "$PROJECT_DIR/app/src/test/java/com/kamandar/app/monitor/SurfaceFlingerFpsParserTest.kt"
+          cp V5/app.build.gradle.kts "$PROJECT_DIR/app/build.gradle.kts"
+          cp V5/AndroidManifest.xml "$PROJECT_DIR/app/src/main/AndroidManifest.xml"
+          cp V5/styles.xml "$PROJECT_DIR/app/src/main/res/values/styles.xml"
+          gradle -p "$PROJECT_DIR" clean testDebugUnitTest assembleDebug --no-daemon
+          mkdir -p artifacts
+          cp "$PROJECT_DIR"/app/build/outputs/apk/debug/*.apk artifacts/KAMANDAR-V5.0.0-debug.apk
+          (cd "$PROJECT_DIR" && zip -qr "$GITHUB_WORKSPACE/KAMANDAR-V5-SOURCE.zip" .)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KAMANDAR-V5-APK
+          path: artifacts/KAMANDAR-V5.0.0-debug.apk
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KAMANDAR-V5-SOURCE
+          path: KAMANDAR-V5-SOURCE.zip
+          retention-days: 30
